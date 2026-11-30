@@ -7,11 +7,15 @@ CRF=30
 PRESET=4
 
 # === Ab hier nichts mehr ändern ===
+# Trailing Slash entfernen (wichtig für relative Pfade)
+INPUT_DIR="${INPUT_DIR%/}"
+OUTPUT_DIR="${OUTPUT_DIR%/}"
+
 mkdir -p "$OUTPUT_DIR"
 
-# Dateien nach Größe sortieren (kleinste zuerst)
+# Alle Videodateien rekursiv finden und nach Größe sortieren (kleinste zuerst)
 mapfile -t files < <(
-  find "$INPUT_DIR" -maxdepth 1 -type f \( \
+  find "$INPUT_DIR" -type f \( \
     -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.avi' -o \
     -iname '*.mov' -o -iname '*.webm' -o -iname '*.m4v' -o \
     -iname '*.flv' -o -iname '*.wmv' -o -iname '*.ts' -o \
@@ -30,12 +34,20 @@ echo
 for file in "${files[@]}"; do
   [ -f "$file" ] || continue
 
+  # Relativen Pfad berechnen (inkl. Unterordner)
+  rel_path="${file#"$INPUT_DIR"/}"
+  rel_dir=$(dirname "$rel_path")
   filename=$(basename "$file")
   name="${filename%.*}"
-  output="$OUTPUT_DIR/${name}.mkv"
+
+  # Zielordner erstellen und Ausgabepfad setzen
+  target_dir="$OUTPUT_DIR/$rel_dir"
+  mkdir -p "$target_dir"
+  output="$target_dir/${name}.mkv"
+
   size=$(du -h "$file" | cut -f1)
 
-  echo "→ Konvertiere ($size): $filename"
+  echo "→ Konvertiere ($size): $rel_path"
 
   tmp_output="${output}.tmp.mkv"
 
@@ -49,7 +61,7 @@ for file in "${files[@]}"; do
       -c:a libopus -b:a 96k \
       "$tmp_output"; then
 
-    # Zusätzliche Prüfung: Datei muss gültig und lesbar sein
+    # Prüfung: Datei muss gültig sein
     if [ -s "$tmp_output" ] && \
        ffprobe -v error -select_streams v:0 \
                -show_entries stream=codec_name \
@@ -57,14 +69,14 @@ for file in "${files[@]}"; do
 
       mv "$tmp_output" "$output"
       rm -f "$file"
-      echo "✓ Fertig & Original gelöscht: $filename"
+      echo "✓ Fertig & Original gelöscht: $rel_path"
     else
       rm -f "$tmp_output"
-      echo "✗ FEHLER: Ausgabedatei ist ungültig oder beschädigt – Original bleibt erhalten: $filename"
+      echo "✗ FEHLER: Ausgabedatei ungültig – Original bleibt erhalten: $rel_path"
     fi
   else
     rm -f "$tmp_output"
-    echo "✗ FEHLER bei der Konvertierung – Original bleibt erhalten: $filename"
+    echo "✗ FEHLER bei der Konvertierung – Original bleibt erhalten: $rel_path"
   fi
 
   echo
