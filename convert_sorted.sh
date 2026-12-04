@@ -18,8 +18,8 @@ mapfile -t files < <(
     -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.avi' -o \
     -iname '*.mov' -o -iname '*.webm' -o -iname '*.m4v' -o \
     -iname '*.flv' -o -iname '*.wmv' -o -iname '*.ts' -o \
-    -iname '*.mts' -o \
-    -iname '*.jpg' -o -iname '*.jpeg' \
+    -iname '*.mts' -o -iname '*.3gp' -o \
+    -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' \
   \) -printf '%s %p\n' | sort -n | cut -d' ' -f2-
 )
 
@@ -47,15 +47,15 @@ for file in "${files[@]}"; do
 
   size=$(du -h "$file" | cut -f1)
 
-  # === JPG / JPEG → einfach verschieben ===
-  if [[ "${extension,,}" == "jpg" || "${extension,,}" == "jpeg" ]]; then
+  # === JPG / JPEG / GIF → einfach verschieben ===
+  if [[ "${extension,,}" == "jpg" || "${extension,,}" == "jpeg" || "${extension,,}" == "gif" ]]; then
     output="$target_dir/$filename"
-    echo "→ Verschiebe Bild ($size): $rel_path"
+    echo "→ Verschiebe Datei ($size): $rel_path"
 
     if mv -n "$file" "$output"; then
-      echo "✓ Bild verschoben: $rel_path"
+      echo "✓ Datei verschoben: $rel_path"
     else
-      echo "✗ FEHLER beim Verschieben des Bildes: $rel_path"
+      echo "✗ FEHLER beim Verschieben: $rel_path"
     fi
     echo
     continue
