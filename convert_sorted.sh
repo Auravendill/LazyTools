@@ -7,24 +7,24 @@ CRF=30
 PRESET=4
 
 # === Ab hier nichts mehr ändern ===
-# Trailing Slash entfernen (wichtig für relative Pfade)
 INPUT_DIR="${INPUT_DIR%/}"
 OUTPUT_DIR="${OUTPUT_DIR%/}"
 
 mkdir -p "$OUTPUT_DIR"
 
-# Alle Videodateien rekursiv finden und nach Größe sortieren (kleinste zuerst)
+# Alle relevanten Dateien rekursiv finden und nach Größe sortieren (kleinste zuerst)
 mapfile -t files < <(
   find "$INPUT_DIR" -type f \( \
     -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.avi' -o \
     -iname '*.mov' -o -iname '*.webm' -o -iname '*.m4v' -o \
     -iname '*.flv' -o -iname '*.wmv' -o -iname '*.ts' -o \
-    -iname '*.mts' \
+    -iname '*.mts' -o \
+    -iname '*.jpg' -o -iname '*.jpeg' \
   \) -printf '%s %p\n' | sort -n | cut -d' ' -f2-
 )
 
 if [ ${#files[@]} -eq 0 ]; then
-  echo "Keine Videodateien gefunden."
+  echo "Keine passenden Dateien gefunden."
   exit 0
 fi
 
@@ -34,20 +34,36 @@ echo
 for file in "${files[@]}"; do
   [ -f "$file" ] || continue
 
-  # Relativen Pfad berechnen (inkl. Unterordner)
+  # Relativen Pfad berechnen
   rel_path="${file#"$INPUT_DIR"/}"
   rel_dir=$(dirname "$rel_path")
   filename=$(basename "$file")
+  extension="${filename##*.}"
   name="${filename%.*}"
 
-  # Zielordner erstellen und Ausgabepfad setzen
+  # Zielordner erstellen
   target_dir="$OUTPUT_DIR/$rel_dir"
   mkdir -p "$target_dir"
-  output="$target_dir/${name}.mkv"
 
   size=$(du -h "$file" | cut -f1)
 
-  echo "→ Konvertiere ($size): $rel_path"
+  # === JPG / JPEG → einfach verschieben ===
+  if [[ "${extension,,}" == "jpg" || "${extension,,}" == "jpeg" ]]; then
+    output="$target_dir/$filename"
+    echo "→ Verschiebe Bild ($size): $rel_path"
+
+    if mv -n "$file" "$output"; then
+      echo "✓ Bild verschoben: $rel_path"
+    else
+      echo "✗ FEHLER beim Verschieben des Bildes: $rel_path"
+    fi
+    echo
+    continue
+  fi
+
+  # === Video → konvertieren ===
+  output="$target_dir/${name}.mkv"
+  echo "→ Konvertiere Video ($size): $rel_path"
 
   tmp_output="${output}.tmp.mkv"
 
